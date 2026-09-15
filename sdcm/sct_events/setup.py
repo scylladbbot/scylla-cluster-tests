@@ -45,6 +45,7 @@ from sdcm.sct_events.events_processes import (
     EVENTS_HANDLER_ID,
     EVENTS_COUNTER_ID,
 )
+from sdcm.sct_events.group_common_events import oversized_allocation_filter
 from sdcm.utils.issues import SkipPerIssues
 
 
@@ -209,6 +210,11 @@ def enable_default_filters(sct_config: SCTConfiguration):
         event_class=DatabaseLogEvent.ABORTING_ON_SHARD,
         regex=r".*\brpc\b.*aborting on shard \d+",
     ).publish()
+
+    # Scylla lists commitlog segments into one std::vector: an oversized allocation when a
+    # directory holds many segments. Non-fatal, tracked in SCYLLADB-4508 (SCT-1008).
+    if SkipPerIssues("https://scylladb.atlassian.net/browse/SCYLLADB-4508", params=sct_config):
+        oversized_allocation_filter("commitlog::segment_manager::list_descriptors").publish()
 
     # As written in https://github.com/scylladb/scylladb/issues/20950#issuecomment-2411387784
     # raft error messages with connection close could be ignored during topology operations,
