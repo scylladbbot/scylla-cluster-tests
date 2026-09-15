@@ -19,6 +19,8 @@ import pytest
 
 import upgrade_test
 from sdcm.sct_events import Severity
+from sdcm.sct_events import setup as events_setup
+from sdcm.sct_events.base import BaseFilter
 from sdcm.sct_events.filters import DbEventsFilter, EventsFilter, EventsSeverityChangerFilter
 from sdcm.sct_events.database import DatabaseLogEvent
 from sdcm.sct_events.group_common_events import (
@@ -176,6 +178,16 @@ std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>> f
 (inlined by) gms::gossiper::do_send_ack2_msg(utils::tagged_uuid<locator::host_id_tag>, utils::chunked_vector<gms::gossip_digest, 131072ul>) at ./gms/gossiper.cc:389
 gms::gossiper::handle_ack_msg(utils::tagged_uuid<locator::host_id_tag>, gms::gossip_digest_ack) at ./gms/gossiper.cc:334
 """
+# Decoded backtrace of the real event of Argus run ba3f9284-3735-4b02-9f95-a9a46591d390 (SCYLLADB-2713), trimmed.
+LIST_DESCRIPTORS_OVERSIZED_ALLOCATION_BACKTRACE = """\
+[Backtrace #0]
+seastar::current_tasktrace() at ././seastar/src/util/backtrace.cc:127
+seastar::memory::cpu_pages::warn_large_allocation(unsigned long) at ././seastar/src/core/memory.cc:932
+ (inlined by) operator new(unsigned long) at ././seastar/src/core/memory.cc:2549
+std::__new_allocator<db::commitlog::descriptor>::allocate(unsigned long, void const*) at /usr/lib/gcc/aarch64-redhat-linux/16/../../../../include/c++/16/bits/new_allocator.h:162
+ (inlined by) db::commitlog::segment_manager::list_descriptors(seastar::basic_sstring<char, unsigned int, 15u, true>) const::$_0::operator()(seastar::directory_entry) const (.llvm.15996759095962662755) at ./db/commitlog/commitlog.cc:2063
+std::function<seastar::future<void> (seastar::directory_entry)>::operator()(seastar::directory_entry) const at /usr/lib/gcc/aarch64-redhat-linux/16/../../../../include/c++/16/bits/std_function.h:581
+"""
 
 
 def make_oversized_allocation_event(node: str, backtrace: str) -> DatabaseLogEvent:
@@ -208,7 +220,7 @@ def is_downgraded(events_filter: EventsSeverityChangerFilter, event: DatabaseLog
 
 def published_filters(publishing_call) -> list:
     published = []
-    with unittest.mock.patch.object(EventsFilter, "publish", autospec=True, side_effect=published.append):
+    with unittest.mock.patch.object(BaseFilter, "publish", autospec=True, side_effect=published.append):
         publishing_call()
     # `publish` is mocked, so the filters are still flagged ready-to-publish: without this their
     # `__del__` logs "[SCT internal warning] ... has not been published" into whichever test
@@ -226,6 +238,15 @@ def make_other_type_event() -> DatabaseLogEvent:
     )
     event.backtrace = ACK2_OVERSIZED_ALLOCATION_BACKTRACE
     return event
+
+
+def default_filters_for_backend(cluster_backend: str, issues_open: bool = False) -> list:
+    """Return the filters `enable_default_filters()` publishes for `cluster_backend`.
+
+    `issues_open` is the answer of every `SkipPerIssues` check.
+    """
+    with unittest.mock.patch.object(events_setup, "SkipPerIssues", return_value=issues_open):
+        return published_filters(lambda: events_setup.enable_default_filters({"cluster_backend": cluster_backend}))
 
 
 @pytest.mark.parametrize(
@@ -398,3 +419,21 @@ def test_ignore_drop_table_during_repair_errors(events_function_scope):  # noqa:
     assert db_events_filter.eval_filter(matching_event)
     assert not db_events_filter.eval_filter(other_database_error_event)
     assert not db_events_filter.eval_filter(other_event_class_with_same_line)
+
+
+@pytest.mark.parametrize(
+    "backtrace,expected_severity",
+    [
+        pytest.param(LIST_DESCRIPTORS_OVERSIZED_ALLOCATION_BACKTRACE, Severity.WARNING, id="list-descriptors"),
+        pytest.param(ACK2_OVERSIZED_ALLOCATION_BACKTRACE, Severity.ERROR, id="other-allocation-site"),
+    ],
+)
+@pytest.mark.usefixtures("events_function_scope")
+def test_default_filters_downgrade_commitlog_list_descriptors_oversized_allocation(backtrace, expected_severity):
+    """The default filters downgrade only the commitlog list_descriptors oversized allocation (SCT-1008)."""
+    event = make_oversized_allocation_event("node-1", backtrace)
+
+    for events_filter in default_filters_for_backend("aws", issues_open=True):
+        events_filter.eval_filter(event)
+
+    assert event.severity == expected_severity
