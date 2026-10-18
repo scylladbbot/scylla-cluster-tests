@@ -369,7 +369,13 @@ class ArtifactsTest(ClusterTester):
                         self.skipTest(
                             f"{self.node.db_node_instance_type} is not a supported instance - skipping this test."
                         )
-                    validator = IOTuneValidator(self.node)
+                    if (
+                        backend == "gce"
+                        and not self.params.get("gce_n_local_ssd_disk_db")
+                        and not self.node.db_node_instance_type.startswith("z3-")
+                    ):
+                        self.skipTest("the data disk is a persistent disk - skipping this test.")
+                    validator = IOTuneValidator(self.node, backend)
                     validator.validate()
                     send_iotune_results_to_argus(
                         self.test_config.argus_client(), validator.results, self.node, self.params
