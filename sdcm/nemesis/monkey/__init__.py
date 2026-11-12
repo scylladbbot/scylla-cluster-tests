@@ -678,6 +678,7 @@ class MemoryStressMonkey(NemesisBaseClass):
         self.runner.disrupt_memory_stress()
 
 
+<<<<<<< HEAD
 class StartStopMajorCompaction(NemesisBaseClass):
     """Start a major compaction on a non-system table and stop it with nodetool stop COMPACTION once it is logged."""
 
@@ -744,6 +745,36 @@ class BootstrapStreamingErrorNemesis(NemesisBaseClass):
         self.runner.disrupt_bootstrap_streaming_error()
 
 
+||||||| parent of 9a054fd6b (refactor(monkey): extract audit nemeses into own module)
+class ToggleAuditNemesisSyslog(NemesisBaseClass):
+    """Enable audit logging to syslog for all categories, verify it, narrow the categories and verify DDL logs."""
+
+    disruptive = True
+    schema_changes = True
+    config_changes = True
+    free_tier_set = True
+
+    def disrupt(self):
+        """Toggle syslog auditing."""
+        self.runner.disrupt_toggle_audit_syslog()
+
+
+class ToggleAuditRulesNemesisSyslog(NemesisBaseClass):
+    """Enable audit logging to syslog via audit_rules, verify it, narrow the categories and verify DDL logs."""
+
+    disruptive = True
+    schema_changes = True
+    config_changes = True
+    free_tier_set = True
+    additional_configs = ["configurations/toggle-audit-rules-nemesis.yaml"]
+
+    def disrupt(self):
+        """Toggle syslog audit rules."""
+        self.runner.disrupt_toggle_audit_rules_syslog()
+
+
+=======
+>>>>>>> 9a054fd6b (refactor(monkey): extract audit nemeses into own module)
 class DisableBinaryGossipExecuteMajorCompaction(NemesisBaseClass):
     """Disable binary and gossip on the target node, run a major compaction, enable both back and verify CQL works."""
 
