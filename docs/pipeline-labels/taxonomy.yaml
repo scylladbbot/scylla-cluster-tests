@@ -103,3 +103,30 @@ features:
     - zero-token-nodes
     - alternator-streams
     - elasticity
+<<<<<<< HEAD
+||||||| parent of cf3cb2040 (improvement(vnode-to-tablet-migration): move tests into their own feature folder)
+    - backup-restore
+
+team_ownership:
+  description: "GitHub team (scylladb/<team>) responsible for maintaining this test; each value maps to its Jira team"
+  values:
+    scylladb/testing-infrastructure: "Core Test Infra, QA Tools"
+    scylladb/core-qa: "Core QA"
+    scylladb/storage-qa: "Storage QA"
+    scylladb/rnd-cloud-qa: "Cloud QA"
+    scylladb/alternator: "Alternator"
+    scylladb/mgmt: "Cloud Data"  # Scylla Manager
+=======
+    - backup-restore
+    - vnode-to-tablet-migration
+
+team_ownership:
+  description: "GitHub team (scylladb/<team>) responsible for maintaining this test; each value maps to its Jira team"
+  values:
+    scylladb/testing-infrastructure: "Core Test Infra, QA Tools"
+    scylladb/core-qa: "Core QA"
+    scylladb/storage-qa: "Storage QA"
+    scylladb/rnd-cloud-qa: "Cloud QA"
+    scylladb/alternator: "Alternator"
+    scylladb/mgmt: "Cloud Data"  # Scylla Manager
+>>>>>>> cf3cb2040 (improvement(vnode-to-tablet-migration): move tests into their own feature folder)
