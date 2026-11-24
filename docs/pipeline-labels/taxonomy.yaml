@@ -106,6 +106,13 @@ features:
     - zero-token-nodes
     - alternator-streams
     - elasticity
+<<<<<<< HEAD
+||||||| parent of cf3cb2040 (improvement(vnode-to-tablet-migration): move tests into their own feature folder)
+    - backup-restore
+=======
+    - backup-restore
+    - vnode-to-tablet-migration
+>>>>>>> cf3cb2040 (improvement(vnode-to-tablet-migration): move tests into their own feature folder)
 
 team_ownership:
   description: "GitHub team (scylladb/<team>) responsible for maintaining this test; each value maps to its Jira team"
