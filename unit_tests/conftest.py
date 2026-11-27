@@ -23,6 +23,7 @@ import uuid
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from sdcm.utils.mp_start import ensure_start_method
 
@@ -51,6 +52,7 @@ from sdcm.test_config import TestConfig
 from sdcm.utils.common import get_data_dir_path
 from sdcm.utils.decorators import retrying
 from sdcm.utils.docker_remote import RemoteDocker
+from sdcm.utils.metaclasses import Singleton
 from sdcm.utils.subtest_utils import SUBTESTS_FAILURES
 
 from unit_tests.dummy_remote import LocalNode, LocalScyllaClusterDummy
@@ -443,29 +445,63 @@ def fixture_cleanup_continuous_events_registry():
     ContinuousEventsRegistry().cleanup_registry()
 
 
-@pytest.fixture
-def restore_test_config():
-    """Restore the class and singleton-instance attributes of TestConfig, and ``_SCT_TEST_LOGDIR``, after the test.
+def _is_integration_test(request: pytest.FixtureRequest) -> bool:
+    # The restore fixtures below are for unit tests only, as on master where they live in the unit-only conftest.
+    return request.node.get_closest_marker("integration") is not None
 
-    For tests that set up a ClusterTester or set TestConfig values directly: the test id, name, tester object,
-    decoding queue, syslog-ng address and the like otherwise stay on the process-wide TestConfig.
+
+@pytest.fixture(autouse=True)
+def restore_environ(request: pytest.FixtureRequest):
+    """Restore os.environ after every unit test.
+
+    SCT code exports values it resolves into the environment (``SCT_CLUSTER_BACKEND``, ``SCT_REGION_NAME``,
+    ``SCT_GCE_DATACENTER``, ``SCT_AVAILABILITY_ZONE``, ``_SCT_TEST_LOGDIR``, ...), and monkeypatch only restores
+    what a test set through it.
     """
+    if _is_integration_test(request):
+        yield
+        return
+    with patch.dict(os.environ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def restore_singletons(request: pytest.FixtureRequest):
+    """Restore the registry of ``Singleton`` instances after every unit test.
+
+    The instances a test creates are dropped, so the next test builds its own. Instances that wider-scoped
+    fixtures created before the test stay.
+    """
+    if _is_integration_test(request):
+        yield
+        return
+    with patch.dict(Singleton._instances):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def restore_test_config(request: pytest.FixtureRequest):
+    """Restore the class attributes of TestConfig, and the attributes of its instance, after every unit test.
+
+    TestConfig keeps most of its state on the class: the test id, name, tester object, decoding queue, syslog-ng
+    address and the like. Its instance exists before the first test, so ``restore_singletons`` keeps it, and the
+    values tests set on it, such as ``BACKTRACE_DECODING``, are restored here as well.
+    """
+    if _is_integration_test(request):
+        yield
+        return
     saved_class_attrs = dict(vars(TestConfig))
-    instance = TestConfig()
-    saved_instance_attrs = dict(vars(instance))
-    saved_logdir_env = os.environ.get("_SCT_TEST_LOGDIR")
+    instance = Singleton._instances.get(TestConfig)
+    saved_instance_attrs = dict(vars(instance)) if instance is not None else {}
     yield
     for name in set(vars(TestConfig)) - set(saved_class_attrs):
         delattr(TestConfig, name)
     for name, value in saved_class_attrs.items():
         if vars(TestConfig).get(name) is not value:
             setattr(TestConfig, name, value)
-    vars(instance).clear()
-    vars(instance).update(saved_instance_attrs)
-    if saved_logdir_env is None:
-        os.environ.pop("_SCT_TEST_LOGDIR", None)
-    else:
-        os.environ["_SCT_TEST_LOGDIR"] = saved_logdir_env
+    if instance is not None:
+        vars(instance).clear()
+        vars(instance).update(saved_instance_attrs)
 
 
 @pytest.fixture
