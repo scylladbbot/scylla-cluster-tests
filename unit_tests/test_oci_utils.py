@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from sdcm.utils.metaclasses import Singleton
 from sdcm.utils.oci_utils import (
     build_hostname_label,
     filter_oci_by_tags,
@@ -275,9 +276,6 @@ def test_wait_for_instance_state_unexpected_termination():
 @patch("sdcm.utils.oci_utils.KeyStore")
 def test_oci_service_compartment_id(mock_keystore_class):
     """Test getting compartment_id."""
-    # Clear singleton cache
-    OciService._instances = {}
-
     mock_keystore = MagicMock()
     mock_keystore.get_oci_credentials.return_value = {
         "tenancy": "ocid1.tenancy.oc1..test",
@@ -289,7 +287,10 @@ def test_oci_service_compartment_id(mock_keystore_class):
     }
     mock_keystore_class.return_value = mock_keystore
 
-    service = OciService()
+    # build a fresh OciService on the mocked KeyStore, and restore the singleton registry afterwards
+    with patch.dict(Singleton._instances):
+        Singleton._instances.pop(OciService, None)
+        service = OciService()
     assert service.compartment_id == "ocid1.compartment.oc1..test"
     assert service.tenancy_id == "ocid1.tenancy.oc1..test"
 
