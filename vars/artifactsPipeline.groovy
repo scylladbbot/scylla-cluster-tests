@@ -349,7 +349,7 @@ def call(Map pipelineParams) {
                                         stage("Send email with result ${instance_type}") {
                                             def email_recipients = groovy.json.JsonOutput.toJson(params.email_recipients)
                                             // A failed or timed-out report marks only this stage: the test result decides the build.
-                                            runWithSpotRetry.cleanupStep('SUCCESS', 10) {
+                                            nonFatalStep('SUCCESS', 10) {
                                                 wrap([$class: 'BuildUser']) {
                                                     dir('scylla-cluster-tests') {
                                                         runSendEmail(params, currentBuild)
