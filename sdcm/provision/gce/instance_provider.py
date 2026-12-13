@@ -46,7 +46,7 @@ from sdcm.provision.gce.constants import (
     GCE_SUPPORTED_NETWORK_INTERFACES,
 )
 from sdcm.provision.gce.utils import tags_to_gce_labels, normalize_instance_name
-from sdcm.utils.gce_machine_types import bundles_local_ssds, is_bundled_local_ssd_family
+from sdcm.utils.gce_machine_types import bundles_local_ssds, is_bare_metal, is_bundled_local_ssd_family
 from sdcm.utils.gce_utils import (
     get_gce_compute_instances_client,
     get_gce_compute_machine_types_client,
@@ -160,15 +160,21 @@ def build_scheduling(instance_type: str, pricing_model: PricingModel) -> compute
     on-demand VM while the test believed it was running on spot.
     """
     scheduling = compute_v1.Scheduling()
+    spot = pricing_model.is_spot()
+    if spot and is_bare_metal(instance_type):
+        LOGGER.warning(
+            "Machine type %s is bare metal, which has no spot form; requesting it on-demand instead", instance_type
+        )
+        spot = False
     if is_bundled_local_ssd_family(instance_type):
-        if pricing_model.is_spot():
+        if spot:
             LOGGER.warning(
                 "Machine type %s requires on_host_maintenance=MIGRATE, which a spot VM cannot have; "
                 "requesting it on-demand instead",
                 instance_type,
             )
         scheduling.on_host_maintenance = "MIGRATE"
-    elif pricing_model.is_spot():
+    elif spot:
         scheduling.on_host_maintenance = "TERMINATE"
         scheduling.provisioning_model = compute_v1.Scheduling.ProvisioningModel.SPOT.name
         scheduling.instance_termination_action = "STOP"
