@@ -11,6 +11,7 @@
 #
 # Copyright (c) 2020 ScyllaDB
 
+import inspect
 import time
 import threading
 from unittest.mock import MagicMock
@@ -298,6 +299,15 @@ class SubtestsSuccessTest(ClusterTesterForTests):
 
         assert self.event_summary == {"NORMAL": 2}
         assert self.final_event.test_status == "SUCCESS"
+
+
+def test_event_system_fixture_requests_init_params():
+    """The params, and their max_events_severities rules, exist before the events subscriber processes fork.
+
+    The rules live in a module-level registry, so a subscriber process forked before the params are built,
+    like EventsFileLogger, never caps the severity of an event.
+    """
+    assert "init_params" in inspect.signature(ClusterTester.fixture_event_system).parameters
 
 
 class TestSaveSchema:
