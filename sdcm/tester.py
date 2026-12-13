@@ -1278,7 +1278,6 @@ class ClusterTester(unittest.TestCase):
         self.status = "RUNNING"
         self.start_time = time.time()
         self.teardown_started = False
-        self._init_params()
         reuse_cluster_id = self.params.get("reuse_cluster")
         if reuse_cluster_id:
             self.test_config.reuse_cluster(True)
@@ -4486,8 +4485,14 @@ class ClusterTester(unittest.TestCase):
     def fixture_setup_logging(self, configure_logging_fixture):
         self._init_logging()
 
+    @pytest.fixture(autouse=True, name="init_params")
+    def fixture_init_params(self, setup_logging):
+        # Before event_system: the events subscriber processes are forked there, and only the
+        # max_events_severities rules registered before the fork reach them.
+        self._init_params()
+
     @pytest.fixture(autouse=True, name="event_system")
-    def fixture_event_system(self, setup_logging):
+    def fixture_event_system(self, setup_logging, init_params):
         # NOTE: in multi-tenant configuration to prevent event device double initiate
         # it's getting it from `self._registry` and not from `self.events_processes_registry`
         start_events_device(
