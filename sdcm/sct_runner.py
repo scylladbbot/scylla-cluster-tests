@@ -1264,6 +1264,9 @@ class AzureSctRunner(SctRunner):
     IMAGE_BUILDER_INSTANCE_TYPE = "Standard_D2_v4"
     REGULAR_TEST_INSTANCE_TYPE = "Standard_D2_v4"  # 2 vcpus, 8G, recommended by Ubuntu 20.04 LTS image publisher
     LONGTERM_TEST_INSTANCE_TYPE = "Standard_E2s_v3"  # 2 vcpus, 16G, recommended by Ubuntu 20.04 LTS image publisher
+    # Give up on a stuck runner VM, with no recreate, while the 10 min 'Create SCT Runner' stage still has
+    # time for the SSH check and the Argus report
+    PROVISION_TIMEOUT = 300
 
     def __init__(self, region_name: str, availability_zone: str, params: SCTConfiguration):
         super().__init__(region_name=region_name, availability_zone=availability_zone, params=params)
@@ -1346,6 +1349,8 @@ class AzureSctRunner(SctRunner):
                 region=self.azure_region.location,
                 availability_zone=self.availability_zone,
                 azure_network_interfaces=self._network_interfaces(),
+                azure_provision_stuck_vm_timeout=self.PROVISION_TIMEOUT,
+                azure_provision_stuck_vm_recreate_attempts=0,
             )
             vm_params = InstanceDefinition(
                 name=instance_name,
