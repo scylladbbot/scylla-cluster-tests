@@ -5,8 +5,6 @@
 Throughput/latency measurement runs, including gradual-throughput steps and HDR histogram
 settings.
 
-**19 options.**
-
 
 <a id="max_deviation"></a>
 

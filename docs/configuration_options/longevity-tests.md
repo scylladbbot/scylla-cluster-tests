@@ -4,8 +4,6 @@
 
 Options specific to long-running longevity test scenarios.
 
-**12 options.**
-
 
 <a id="cluster_target_size"></a>
 
