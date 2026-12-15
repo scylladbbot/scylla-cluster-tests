@@ -4,8 +4,6 @@
 
 Google Compute Engine provisioning.
 
-**21 options.**
-
 
 <a id="gce_datacenter"></a>
 
