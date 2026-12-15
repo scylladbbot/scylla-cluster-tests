@@ -4,8 +4,6 @@
 
 Loading pre-built SSTables into a running cluster via nodetool refresh.
 
-**6 options.**
-
 
 <a id="flush_period"></a>
 

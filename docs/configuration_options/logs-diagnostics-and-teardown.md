@@ -4,8 +4,6 @@
 
 How logs and diagnostics are collected, and what happens to the resources when the test ends.
 
-**11 options.**
-
 
 <a id="collect_logs"></a>
 

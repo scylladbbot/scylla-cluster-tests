@@ -4,8 +4,6 @@
 
 Scylla Operator deployments: EKS, GKE and local kind clusters.
 
-**44 options.**
-
 
 <a id="eks_admin_arn"></a>
 

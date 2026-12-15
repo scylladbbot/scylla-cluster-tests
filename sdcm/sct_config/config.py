@@ -2737,8 +2737,6 @@ class SCTConfiguration(*CONFIG_GROUPS):
             if blurb:
                 page += f"\n{blurb}\n"
 
-            page += f"\n**{len(group_fields)} options.**\n"
-
             for field_name, field in group_fields:
                 help_text = "<br>".join(strip_help_text(field.description).splitlines()) if field.description else ""
                 appendable = " (appendable)" if is_config_option_appendable(field_name, cls) else ""
@@ -2803,18 +2801,14 @@ class SCTConfiguration(*CONFIG_GROUPS):
         """
         index = strip_help_text(header, preserve_indent=True)
 
-        total = sum(len(f) for _, f in groups)
-        index += f"\n\n## Groups\n\n{total} options across {len(groups)} groups.\n\n"
-        index += "| Group | Options | What it covers |\n|---|---:|---|\n"
-        for group_title, group_fields in groups:
+        index += "\n\n## Groups\n\n| Group | What it covers |\n|---|---|\n"
+        for group_title, _ in groups:
             slug = cls._docs_slug(group_title)
             summary = (cls._group_blurb(group_title) or "").replace("\n", " ")
             summary = " ".join(summary.split())
             if len(summary) > 130:
                 summary = summary[:127].rsplit(" ", 1)[0] + "..."
-            index += (
-                f"| [{group_title}]({pathlib.Path(cls.DOCS_DIR).name}/{slug}.md) | {len(group_fields)} | {summary} |\n"
-            )
+            index += f"| [{group_title}]({pathlib.Path(cls.DOCS_DIR).name}/{slug}.md) | {summary} |\n"
 
         index += "\n## All options, alphabetically\n\n"
         index += "| Option | Environment variable | Group |\n|---|---|---|\n"

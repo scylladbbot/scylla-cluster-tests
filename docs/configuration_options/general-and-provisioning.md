@@ -5,8 +5,6 @@
 Cluster topology, region/AZ placement, instance provisioning, credentials and test-level
 plumbing. Options here apply to every backend and every test type.
 
-**71 options.**
-
 
 <a id="adaptive_timeout_multipliers"></a>
 
