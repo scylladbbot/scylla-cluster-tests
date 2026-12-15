@@ -1,8 +1,10 @@
+import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from sdcm.provision.azure.virtual_machine_provider import VirtualMachineProvider
+from sdcm.provision.provisioner import PricingModel
 
 
 @pytest.fixture
@@ -47,3 +49,17 @@ def test_reboot_no_wait(mock_run_command, provider):
     provider.reboot("vm1", wait=False, hard=False)
     mock_run_command.assert_called_once_with("vm1", "reboot -f")
     provider._azure_service.compute.virtual_machines.begin_restart.assert_not_called()
+
+
+def test_poll_logs_provisioning_state_at_info(provider, caplog):
+    """Each poll of a VM that is still creating shows its state in the console (SCT-1287)."""
+    provider._azure_service.compute.virtual_machines.get.return_value = MagicMock(
+        provisioning_state="Creating",
+        instance_view=MagicMock(statuses=[MagicMock(code="ProvisioningState/creating", display_status="Creating")]),
+    )
+    with caplog.at_level(logging.INFO, logger="sdcm.provision.azure.virtual_machine_provider"):
+        assert provider._poll_provisioned_vm("vm1", PricingModel.ON_DEMAND) is None
+
+    assert (
+        "VM vm1 provisioning state: Creating, instance state: ProvisioningState/creating: Creating" in caplog.messages
+    )
