@@ -14,6 +14,8 @@
 """Unit test to verify provision_resources sends error events to Argus."""
 
 import os
+import sys
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -308,6 +310,49 @@ def test_create_runner_instance_reports_ssh_failure_to_argus(monkeypatch, tmp_pa
         "the runner refused the SSH key (AuthenticationError)"
     ) in event_payload["message"]
     mock_argus_client.set_sct_run_status.assert_called_once()
+
+
+def test_create_runner_instance_dumps_stacks_while_it_runs(monkeypatch, tmp_path):
+    """The case from SCT-1287: a stuck runner creation leaves the stacks of all threads in the console.
+
+    The dumps stop when the command ends, also when it fails.
+    """
+    monkeypatch.setenv("SCT_CLUSTER_BACKEND", "aws")
+    monkeypatch.chdir(tmp_path)
+    stderr_path = tmp_path / "stderr"
+
+    def stuck_create_instance(**_):
+        # Stay stuck until the first dump arrives, with a limit so that a missing dump fails the test
+        deadline = time.monotonic() + 10
+        while not stderr_path.stat().st_size and time.monotonic() < deadline:
+            time.sleep(0.05)
+        raise Exception("InsufficientInstanceCapacity")
+
+    with (
+        stderr_path.open("w") as stderr,
+        patch.object(sys, "__stderr__", stderr),
+        patch("sct.SCT_RUNNER_STACK_DUMP_INTERVAL", 0.1),
+        patch("sct.SCTConfiguration"),
+        patch("sct.get_sct_runner") as mock_get_sct_runner,
+        patch("sct.get_test_config"),
+        patch("sct.add_file_logger"),
+        patch("sdcm.utils.sct_cmd_helpers.get_all_regions", return_value=["us-east-1"]),
+    ):
+        mock_get_sct_runner.return_value.create_instance.side_effect = stuck_create_instance
+
+        from sct import create_runner_instance  # noqa: PLC0415
+
+        result = CliRunner().invoke(
+            create_runner_instance,
+            ["--cloud-provider", "aws", "--region", "us-east-1", "--test-id", "runner-test-id", "--duration", "60"],
+        )
+        size_at_exit = stderr_path.stat().st_size
+        time.sleep(0.3)
+
+    assert result.exit_code == 1
+    dumps = stderr_path.read_text()
+    assert "in stuck_create_instance" in dumps
+    assert stderr_path.stat().st_size == size_at_exit
 
 
 def test_verify_runner_ssh_does_not_retry_unreachable_runner():
