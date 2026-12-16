@@ -12,10 +12,12 @@
 # Copyright (c) 2022 ScyllaDB
 
 import uuid
+from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
-from sdcm.logcollector import Collector
+from sdcm.logcollector import Collector, GrafanaScreenShot, MonitoringStack
 from sdcm.provision import provisioner_factory
 from unit_tests.lib.fake_resources import prepare_fake_region
 
@@ -67,3 +69,24 @@ def test_create_collecting_nodes_without_public_ip_uses_private_ip(tmp_path_fact
     assert collector.monitor_set
     for node in collector.monitor_set:
         assert node.grafana_address == node.ssh_login_info["hostname"] == "10.10.10.10"
+
+
+def test_grafana_screenshot_requests_kiosk_with_a_value(tmp_path):
+    """A bare `kiosk` reaches Grafana's page as `kiosk=` (Grafana >= 13.3.1) and shows the menu; send kiosk=true."""
+    session = MagicMock()
+    session.get.return_value.__enter__.return_value.iter_content.return_value = [b"png"]
+    node = MagicMock(grafana_address="10.0.0.5")
+    node.name = "monitor-node-1"
+    entity = GrafanaScreenShot(name="grafana-screenshot")
+
+    with (
+        patch.object(GrafanaScreenShot, "get_version", return_value="4.17.3"),
+        patch.object(MonitoringStack, "get_dashboard_by_title", return_value={"url": "/d/overview/overview"}),
+        patch("sdcm.logcollector._create_retry_session", return_value=session),
+    ):
+        screenshots = entity.get_grafana_screenshot(node, str(tmp_path))
+
+    assert len(screenshots) == len(GrafanaScreenShot.base_grafana_dashboards)
+    for call in session.get.call_args_list:
+        url = requests.Request("GET", call.args[0], params=call.kwargs["params"]).prepare().url
+        assert "&kiosk=true" in url, url
