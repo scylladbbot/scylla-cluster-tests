@@ -16,10 +16,13 @@ import uuid
 from unittest.mock import patch, MagicMock
 
 import pytest
+import requests
 
 from sdcm.logcollector import (
     Collector,
     BaseSCTLogCollector,
+    GrafanaScreenShot,
+    MonitoringStack,
     PythonSCTLogCollector,
     SchemaLogCollector,
     RemoteDirArchiveLog,
@@ -148,6 +151,28 @@ def test_schema_log_collector_does_not_raise_when_no_schema_dump(tmp_path, caplo
 
     assert collector.collect_logs(local_search_path=str(tmp_path)) == []
     assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+
+
+def test_grafana_screenshot_requests_kiosk_with_a_value(tmp_path):
+    """A bare `kiosk` reaches Grafana's page as `kiosk=` (Grafana >= 13.3.1) and shows the menu; send kiosk=true."""
+    session = MagicMock()
+    session.get.return_value.__enter__.return_value.iter_content.return_value = [b"png"]
+    node = MagicMock(grafana_address="10.0.0.5")
+    node.name = "monitor-node-1"
+    entity = GrafanaScreenShot(name="grafana-screenshot")
+    entity.set_params({})
+
+    with (
+        patch.object(GrafanaScreenShot, "get_version", return_value="4.17.3"),
+        patch.object(MonitoringStack, "get_dashboard_by_title", return_value={"url": "/d/overview/overview"}),
+        patch("sdcm.logcollector._create_retry_session", return_value=session),
+    ):
+        screenshots = entity.get_grafana_screenshot(node, str(tmp_path))
+
+    assert len(screenshots) == len(GrafanaScreenShot.base_grafana_dashboards)
+    for call in session.get.call_args_list:
+        url = requests.Request("GET", call.args[0], params=call.kwargs["params"]).prepare().url
+        assert "&kiosk=true" in url, url
 
 
 def test_hydra_watchdog_log_collected_from_result_dir(tmp_path):
