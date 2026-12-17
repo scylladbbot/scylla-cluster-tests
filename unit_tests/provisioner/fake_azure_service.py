@@ -18,7 +18,14 @@ import subprocess
 
 from dataclasses import dataclass
 from pathlib import Path
+<<<<<<< HEAD:unit_tests/provisioner/fake_azure_service.py
 from typing import List, Any, Dict
+||||||| parent of 3d7b797cc (fix(azure): find release builds in their branch's gallery images):unit_tests/unit/provisioner/fake_azure_service.py
+from typing import Any, Dict, List
+=======
+from types import SimpleNamespace
+from typing import Any, Dict, List
+>>>>>>> 3d7b797cc (fix(azure): find release builds in their branch's gallery images):unit_tests/unit/provisioner/fake_azure_service.py
 
 from azure.core.exceptions import ResourceNotFoundError, AzureError, ODataV4Error, _HttpResponseCommonAPI
 from azure.mgmt.network.models import NetworkSecurityGroup, Subnet, PublicIPAddress, NetworkInterface, VirtualNetwork
@@ -796,12 +803,96 @@ class FakeGalleryImageVersions:
             raise ResourceNotFoundError("No gallery images found") from None
 
 
+<<<<<<< HEAD:unit_tests/provisioner/fake_azure_service.py
+||||||| parent of 3d7b797cc (fix(azure): find release builds in their branch's gallery images):unit_tests/unit/provisioner/fake_azure_service.py
+class FakeResourceSkus:
+    """Minimal 'resource_skus' listing: enough to answer how many NICs a VM size accepts.
+
+    Values match what Azure reports for these sizes, so a test that asks for more NICs than a size
+    can carry fails here the same way it would against the real API.
+    """
+
+    MAX_NETWORK_INTERFACES = {
+        "Standard_D2_v4": 2,
+        "Standard_F4s_v2": 2,
+        "Standard_L8s_v3": 4,
+        "Standard_L16s_v3": 8,
+    }
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def list(self, filter: str = None) -> List[ResourceSku]:  # noqa: A002
+        """Return a VM ResourceSku with its MaxNetworkInterfaces capability for each known size."""
+        return [
+            ResourceSku(
+                name=name,
+                resource_type="virtualMachines",
+                capabilities=[ResourceSkuCapabilities(name="MaxNetworkInterfaces", value=str(value))],
+            )
+            for name, value in self.MAX_NETWORK_INTERFACES.items()
+        ]
+
+
+=======
+class FakeGalleryImages:
+    """Fake gallery image definition operations: one definition per <gallery>_<image>_gallery_images_list.json file."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def list_by_gallery(self, resource_group_name: str, gallery_name: str) -> List[SimpleNamespace]:
+        """Return the image definitions of a gallery, named after its stored version lists."""
+        prefix, suffix = f"{gallery_name}_", "_gallery_images_list.json"
+        return [
+            SimpleNamespace(name=file.name.removeprefix(prefix).removesuffix(suffix))
+            for file in sorted((self.path / resource_group_name).glob(f"{prefix}*{suffix}"))
+        ]
+
+
+class FakeResourceSkus:
+    """Minimal 'resource_skus' listing: enough to answer how many NICs a VM size accepts.
+
+    Values match what Azure reports for these sizes, so a test that asks for more NICs than a size
+    can carry fails here the same way it would against the real API.
+    """
+
+    MAX_NETWORK_INTERFACES = {
+        "Standard_D2_v4": 2,
+        "Standard_F4s_v2": 2,
+        "Standard_L8s_v3": 4,
+        "Standard_L16s_v3": 8,
+    }
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def list(self, filter: str = None) -> List[ResourceSku]:  # noqa: A002
+        """Return a VM ResourceSku with its MaxNetworkInterfaces capability for each known size."""
+        return [
+            ResourceSku(
+                name=name,
+                resource_type="virtualMachines",
+                capabilities=[ResourceSkuCapabilities(name="MaxNetworkInterfaces", value=str(value))],
+            )
+            for name, value in self.MAX_NETWORK_INTERFACES.items()
+        ]
+
+
+>>>>>>> 3d7b797cc (fix(azure): find release builds in their branch's gallery images):unit_tests/unit/provisioner/fake_azure_service.py
 class Compute:
     def __init__(self, path) -> None:
         self.path: Path = path
         self.virtual_machines = FakeVirtualMachines(self.path)
         self.images = FakeImages(self.path)
         self.gallery_image_versions = FakeGalleryImageVersions(self.path)
+<<<<<<< HEAD:unit_tests/provisioner/fake_azure_service.py
+||||||| parent of 3d7b797cc (fix(azure): find release builds in their branch's gallery images):unit_tests/unit/provisioner/fake_azure_service.py
+        self.resource_skus = FakeResourceSkus(self.path)
+=======
+        self.gallery_images = FakeGalleryImages(self.path)
+        self.resource_skus = FakeResourceSkus(self.path)
+>>>>>>> 3d7b797cc (fix(azure): find release builds in their branch's gallery images):unit_tests/unit/provisioner/fake_azure_service.py
 
 
 class FakeResourceManagementClient:
