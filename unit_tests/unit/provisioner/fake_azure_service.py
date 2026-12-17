@@ -18,7 +18,14 @@ import subprocess
 
 from dataclasses import dataclass
 from pathlib import Path
+<<<<<<< HEAD
 from typing import List, Any, Dict
+||||||| parent of 3d7b797cc (fix(azure): find release builds in their branch's gallery images)
+from typing import Any, Dict, List
+=======
+from types import SimpleNamespace
+from typing import Any, Dict, List
+>>>>>>> 3d7b797cc (fix(azure): find release builds in their branch's gallery images)
 
 from azure.core.exceptions import ResourceNotFoundError, AzureError, ODataV4Error, _HttpResponseCommonAPI
 from azure.mgmt.network.models import NetworkSecurityGroup, Subnet, PublicIPAddress, NetworkInterface, VirtualNetwork
@@ -825,6 +832,21 @@ class FakeGalleryImageVersions:
             raise ResourceNotFoundError("No gallery images found") from None
 
 
+class FakeGalleryImages:
+    """Fake gallery image definition operations: one definition per <gallery>_<image>_gallery_images_list.json file."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def list_by_gallery(self, resource_group_name: str, gallery_name: str) -> List[SimpleNamespace]:
+        """Return the image definitions of a gallery, named after its stored version lists."""
+        prefix, suffix = f"{gallery_name}_", "_gallery_images_list.json"
+        return [
+            SimpleNamespace(name=file.name.removeprefix(prefix).removesuffix(suffix))
+            for file in sorted((self.path / resource_group_name).glob(f"{prefix}*{suffix}"))
+        ]
+
+
 class FakeResourceSkus:
     """Minimal 'resource_skus' listing: enough to answer how many NICs a VM size accepts.
 
@@ -859,6 +881,7 @@ class Compute:
         self.virtual_machines = FakeVirtualMachines(self.path)
         self.images = FakeImages(self.path)
         self.gallery_image_versions = FakeGalleryImageVersions(self.path)
+        self.gallery_images = FakeGalleryImages(self.path)
         self.resource_skus = FakeResourceSkus(self.path)
 
 
